@@ -1,0 +1,8 @@
+/target/
+/src/src/
+/.settings/
+/.classpath
+/.project
+.env
+*.log
+*.launch

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin Dashboard | Smart IT Helpdesk</title>
+    <style>
+        body { margin: 0; background: #f1f5f9; color: #17263b; font: 16px system-ui, sans-serif; }
+        main { max-width: 1280px; margin: 40px auto; padding: 0 16px; }
+        header, section { background: white; padding: 24px; border: 1px solid #dbe4ee;
+                          border-radius: 12px; margin-bottom: 16px; }
+        header, .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+        header { justify-content: space-between; }
+        h1, h2 { margin-top: 0; }
+        input, select { box-sizing: border-box; padding: 8px; }
+        button { background: #1e3a5f; color: white; border: 0; border-radius: 6px;
+                 padding: 8px 12px; cursor: pointer; white-space: nowrap; }
+        button:disabled { opacity: .65; cursor: wait; }
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { padding: 12px; border-bottom: 1px solid #dbe4ee; vertical-align: top; }
+        th { background: #edf2f7; }
+        .inline-form { display: flex; gap: 6px; margin-top: 6px; }
+        .inline-form input { width: 180px; }
+        #admin-feedback { color: #991b1b; }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <div>
+            <h1>Admin Dashboard</h1>
+            <span th:text="${email}">Signed-in account</span>
+        </div>
+        <form th:action="@{/logout}" method="post">
+            <button type="submit">Log out</button>
+        </form>
+    </header>
+
+    <section aria-labelledby="tickets-heading">
+        <h2 id="tickets-heading">All Tickets</h2>
+
+        <form class="filters" th:action="@{/app/admin}" method="get">
+            <label for="keyword">Search</label>
+            <input id="keyword" name="keyword" th:value="${keyword}" placeholder="Ticket subject">
+
+            <label for="status">Status</label>
+            <select id="status" name="status">
+                <option value="">All statuses</option>
+                <option value="Open" th:selected="${status == 'Open'}">Open</option>
+                <option value="In Progress" th:selected="${status == 'In Progress'}">In Progress</option>
+                <option value="Resolved" th:selected="${status == 'Resolved'}">Resolved</option>
+                <option value="Reopened" th:selected="${status == 'Reopened'}">Reopened</option>
+            </select>
+
+            <button type="submit">Apply filters</button>
+            <a th:href="@{/app/admin}">Clear filters</a>
+        </form>
+
+        <p id="admin-feedback" role="alert"></p>
+        <p th:if="${#lists.isEmpty(tickets)}">No tickets found.</p>
+
+        <div class="table-wrapper" th:unless="${#lists.isEmpty(tickets)}">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Subject</th>
+                        <th scope="col">Raised by</th>
+                        <th scope="col">Assigned to</th>
+                        <th scope="col">Category</th>
+                        <th scope="col">Priority</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="ticket : ${tickets}">
+                        <td th:text="${ticket.id}"></td>
+                        <td th:text="${ticket.subject}"></td>
+                        <td th:text="${ticket.raisedBy}"></td>
+                        <td>
+                            <span th:text="${ticket.assignedTo ?: 'Unassigned'}"></span>
+                            <form class="inline-form"
+                                  th:action="@{/app/admin/tickets/{id}/assign(id=${ticket.id})}"
+                                  method="post" data-admin-action="json">
+                                <input type="email" name="assigneeEmail" placeholder="Assignee email"
+                                       th:aria-label="|Assignee email for ticket ${ticket.id}|"
+                                       maxlength="255" required>
+                                <button type="submit">Assign</button>
+                            </form>
+                        </td>
+                        <td th:text="${ticket.category}"></td>
+                        <td>
+                            <form class="inline-form"
+                                  th:action="@{/app/admin/tickets/{id}/priority(id=${ticket.id})}"
+                                  method="post" data-admin-action="json">
+                                <select name="priority" th:aria-label="|Priority for ticket ${ticket.id}|">
+                                    <option value="low" th:selected="${ticket.priority == 'low'}">Low</option>
+                                    <option value="medium" th:selected="${ticket.priority == 'medium'}">Medium</option>
+                                    <option value="high" th:selected="${ticket.priority == 'high'}">High</option>
+                                </select>
+                                <button type="submit">Save</button>
+                            </form>
+                        </td>
+                        <td th:text="${ticket.status}"></td>
+                        <td>
+                            <form th:if="${ticket.status == 'Open' or ticket.status == 'Reopened'}"
+                                  th:action="@{/app/admin/tickets/{id}/start(id=${ticket.id})}"
+                                  method="post" data-admin-action>
+                                <button type="submit">Start Work</button>
+                            </form>
+                            <form th:if="${ticket.status == 'In Progress'}"
+                                  th:action="@{/app/admin/tickets/{id}/resolve(id=${ticket.id})}"
+                                  method="post" data-admin-action>
+                                <button type="submit">Resolve</button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script>
+    const feedback = document.querySelector("#admin-feedback");
+
+    for (const form of document.querySelectorAll("form[data-admin-action]")) {
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            const fields = new FormData(form);
+            const token = fields.get("_csrf");
+            const button = form.querySelector("button");
+
+            if (!token) {
+                feedback.textContent = "Refresh the page before trying again.";
+                return;
+            }
+
+            // CSRF token header mein bhejo. Priority aur assignment ko JSON body chahiye.
+            const request = {
+                method: "POST",
+                headers: { "X-XSRF-TOKEN": token }
+            };
+
+            if (form.dataset.adminAction === "json") {
+                fields.delete("_csrf");
+                request.headers["Content-Type"] = "application/json";
+                request.body = JSON.stringify(Object.fromEntries(fields));
+            }
+
+            button.disabled = true;
+            feedback.textContent = "";
+
+            try {
+                const response = await fetch(form.action, request);
+
+                if (response.status === 204) {
+                    window.location.reload();
+                } else if (response.redirected) {
+                    window.location.assign(response.url);
+                } else {
+                    feedback.textContent = "Update failed (HTTP " + response.status + ").";
+                }
+            } catch {
+                feedback.textContent = "Could not reach the server.";
+            } finally {
+                button.disabled = false;
+            }
+        });
+    }
+</script>
+</body>
+</html>

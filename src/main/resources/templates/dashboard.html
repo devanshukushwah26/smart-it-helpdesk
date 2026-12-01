@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${heading} + ' | Smart IT Helpdesk'">Smart IT Helpdesk</title>
+    <style>
+        body { margin: 0; background: #f1f5f9; color: #17263b; font: 16px system-ui, sans-serif; }
+        main { max-width: 960px; margin: 40px auto; padding: 0 16px; }
+        header, section { background: white; border: 1px solid #dbe4ee; border-radius: 12px;
+                          padding: 24px; margin-bottom: 16px; }
+        header { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space-between; }
+        h1, h2 { margin-top: 0; }
+        button { background: #1e3a5f; color: white; border: 0; border-radius: 6px;
+                 padding: 10px 16px; cursor: pointer; }
+        button:disabled { opacity: .65; cursor: wait; }
+        label, input, textarea, select { display: block; }
+        input, textarea, select { box-sizing: border-box; width: 100%; max-width: 480px;
+                                  margin: 4px 0 12px; padding: 8px; font: inherit; }
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { padding: 12px; border-bottom: 1px solid #dbe4ee; }
+        th { background: #edf2f7; }
+        #ticket-feedback { color: #991b1b; }
+        #ticket-feedback:empty { margin: 0; }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <div>
+            <h1 th:text="${heading}">Dashboard</h1>
+            <span th:text="${email}">Signed-in account</span>
+        </div>
+        <form th:action="@{/logout}" method="post">
+            <button type="submit">Log out</button>
+        </form>
+    </header>
+
+    <!-- Only the employee controller puts tickets in the model. -->
+    <th:block th:if="${tickets != null}">
+        <section aria-labelledby="create-heading">
+            <h2 id="create-heading">Raise a Ticket</h2>
+            <form th:action="@{/app/employee/tickets}" method="post" data-ticket-action="create">
+                <label for="subject">Subject</label>
+                <input id="subject" name="subject" maxlength="200" required>
+                <label for="description">Description</label>
+                <textarea id="description" name="description" rows="4" required></textarea>
+                <label for="category">Category</label>
+                <select id="category" name="category" required>
+                    <option value="hardware">Hardware</option>
+                    <option value="network">Network</option>
+                    <option value="software">Software</option>
+                    <option value="accountAccess">Account access</option>
+                </select>
+                <label for="priority">Priority</label>
+                <select id="priority" name="priority" required>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                </select>
+                <button type="submit">Create ticket</button>
+            </form>
+            <p id="ticket-feedback" role="alert"></p>
+        </section>
+
+        <section aria-labelledby="tickets-heading">
+            <h2 id="tickets-heading">My Tickets</h2>
+            <p th:if="${#lists.isEmpty(tickets)}">You haven't raised any tickets yet.</p>
+            <div class="table-wrapper" th:unless="${#lists.isEmpty(tickets)}">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">ID</th>
+                            <th scope="col">Subject</th>
+                            <th scope="col">Category</th>
+                            <th scope="col">Priority</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="ticket : ${tickets}">
+                            <td th:text="${ticket.id}"></td>
+                            <td th:text="${ticket.subject}"></td>
+                            <td th:text="${ticket.category}"></td>
+                            <td th:text="${ticket.priority}"></td>
+                            <td th:text="${ticket.status}"></td>
+                            <td>
+                                <!-- The existing API checks owner and status again on the server. -->
+                                <form th:if="${ticket.status == 'Resolved'}"
+                                      th:action="@{/app/employee/tickets/{id}/reopen(id=${ticket.id})}"
+                                      method="post" data-ticket-action="reopen">
+                                    <button type="submit">Reopen</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <script th:src="@{/app/employee/actions.js}" defer></script>
+    </th:block>
+</main>
+</body>
+</html>

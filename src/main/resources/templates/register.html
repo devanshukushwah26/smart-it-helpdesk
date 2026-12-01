@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Employee Registration | Smart IT Helpdesk</title>
+    <style>
+        body { background: #f1f5f9; color: #17263b; font: 16px system-ui, sans-serif; }
+        main { max-width: 420px; margin: 48px auto; background: white; padding: 24px;
+               border: 1px solid #dbe4ee; border-radius: 12px; }
+        input, label { display: block; }
+        input { box-sizing: border-box; width: 100%; padding: 8px; margin: 4px 0 14px; }
+        button { padding: 10px 16px; background: #1e3a5f; color: white;
+                 border: 0; border-radius: 6px; cursor: pointer; }
+        [role="alert"] { color: #991b1b; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Employee Registration</h1>
+    <p th:if="${registered}" role="status">Account created. You can sign in now.</p>
+    <p th:if="${error}" th:text="${error}" role="alert"></p>
+    <!-- Thymeleaf includes the CSRF field in this POST form. -->
+    <form th:unless="${registered}" th:action="@{/register}" method="post">
+        <label for="fullName">Full name</label>
+        <input id="fullName" name="fullName" autocomplete="name" th:value="${fullName}" maxlength="100" required>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" th:value="${email}" maxlength="255" required>
+        <label for="password">Password (8–128 characters)</label>
+        <input id="password" name="password" type="password" autocomplete="new-password"
+               minlength="8" maxlength="128" required>
+        <button type="submit">Create account</button>
+    </form>
+    <p><a th:href="@{/login}">Sign in</a></p>
+</main>
+</body>
+</html>
